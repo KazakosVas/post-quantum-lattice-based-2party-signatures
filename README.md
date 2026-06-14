@@ -40,7 +40,7 @@ short prefixes of the local transcript commitments `H1(A_j, j)` and
 
 - `distributed_pq_signatures/parameters.py`: assignment parameters loaded as
   a `ProjectParameters` class.
-- `distributed_pq_signatures/ring.py`: basic arithmetic in
+- `distributed_pq_signatures/polynomialrings.py`: basic arithmetic in
   `R_q = Z_q[X] / (X^N + 1)`.
 - `distributed_pq_signatures/random_oracles.py`: SHAKE-256 helpers used as
   random-oracle-style commitments.
