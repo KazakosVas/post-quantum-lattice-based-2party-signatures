@@ -40,16 +40,19 @@ def negacyclic_mul(a, b, q):
     a = np.asarray(a, dtype=np.int64)  # First polynomial coefficients.
     b = np.asarray(b, dtype=np.int64)  # Second polynomial coefficients.
     degree = a.shape[0]  # N: number of coefficients.
+    result = [0] * degree  # Python integers avoid overflow for products near q.
 
-    full_product = np.convolve(a, b).astype(np.int64)  # Ordinary polynomial product.
-    result = np.zeros(degree, dtype=np.int64)  # Reduced polynomial result.
+    for i in range(degree):
+        for j in range(degree):
+            product = int(a[i]) * int(b[j])  # Coefficient product in Z.
+            exponent = i + j  # Power of X before reducing by X^N + 1.
 
-    result[:degree] += full_product[:degree]  # Keep coefficients below X^N.
+            if exponent < degree:
+                result[exponent] += product
+            else:
+                result[exponent - degree] -= product  # X^N = -1.
 
-    for exponent in range(degree, full_product.shape[0]):
-        result[exponent - degree] -= full_product[exponent]  # X^N = -1, so wrap with a minus.
-
-    return mod_q(result, q)  # Work in Z_q.
+    return mod_q(np.array(result, dtype=object), q)  # Work in Z_q.
 
 
 def matrix_vector_mul(matrix, vector, q):
