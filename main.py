@@ -24,7 +24,7 @@ def main() -> None:
             f"s_j={party_thread.secret_share.shape}, "
             f"t_j={party_thread.public_share.shape}"
         )
-        sign(party_thread.name, "message", session, params)
+        sign(party_thread, "message", session, params)
 
     for party_thread in party_threads:
         party_thread.start()
