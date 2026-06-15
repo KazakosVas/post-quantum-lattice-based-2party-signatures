@@ -54,57 +54,40 @@ def h3_cgen(message: bytes, public_key, params) -> dict:
     Random Oracle H3 executing exactly CGen from Figure 14.
     Outputs the fully assembled commitment key ck = (A_hat_1, A_hat_2).
     """
-    # 1. Oracle Seed Generation
+    # create seed
     A_bytes = public_key.public_random_matrix.tobytes()
     t_bytes = public_key.public_t.tobytes()
-    
     h = hashlib.sha256()
     h.update(message + A_bytes + t_bytes)
     seed_int = int.from_bytes(h.digest(), byteorder='big')
     rng = np.random.default_rng(seed_int)
     
-    # 2. Dimensions (using m=2, m'=4 as standard for this scheme)
-    m = 2
-    m_prime = 4
+    m = params.m
+    m_prime = params.m_prime
     k = params.matrix_rows_k # k = 1
     degree = params.polynomial_degree
     q = params.modulus_q
     
-    # ==========================================
     # BUILD A_HAT_1
-    # ==========================================
     # Sample A'_1 (random matrix of size m x (m' - m))
     A_prime_1 = rng.integers(0, q, size=(m, m_prime - m, degree), dtype=np.int64)
-    
-    # Create I_m (Identity matrix of size m x m over polynomials)
     I_m = np.zeros((m, m, degree), dtype=np.int64)
     for i in range(m):
         I_m[i, i, 0] = 1 # Set the constant term of the polynomial to 1
         
-    # Glue them together: A_hat_1 = [ I_m | A'_1 ]
-    # axis=1 means we glue them side-by-side (adding columns)
     A_hat_1 = np.concatenate((I_m, A_prime_1), axis=1)
     
-    # ==========================================
     # BUILD A_HAT_2
-    # ==========================================
     # Sample A'_2 (random matrix of size k x (m' - m - k))
     A_prime_2 = rng.integers(0, q, size=(k, m_prime - m - k, degree), dtype=np.int64)
-    
-    # Create 0^{k x m} (Zero matrix of size k x m)
     Zeros_k_m = np.zeros((k, m, degree), dtype=np.int64)
-    
-    # Create I_k (Identity matrix of size k x k over polynomials)
     I_k = np.zeros((k, k, degree), dtype=np.int64)
     for i in range(k):
         I_k[i, i, 0] = 1
         
-    # Glue them together: A_hat_2 = [ 0^{k x m} | I_k | A'_2 ]
     A_hat_2 = np.concatenate((Zeros_k_m, I_k, A_prime_2), axis=1)
     
-    # ==========================================
-    # RETURN COMMITMENT KEY
-    # ==========================================
+    #ck
     return {
         "A_hat_1": A_hat_1,
         "A_hat_2": A_hat_2

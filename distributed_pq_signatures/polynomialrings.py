@@ -83,3 +83,12 @@ def make_abar(public_random_matrix, k, l, degree, q):
         abar[i, l + i, 0] = 1  # Right block is the identity matrix over R_q.
 
     return abar
+
+
+def sample_discrete_gaussian_poly(degree, sigma):
+    """
+    Sample one polynomial from the discrete Gaussian distribution D_s.
+    """
+    continuous_samples = np.random.normal(loc=0.0, scale=sigma, size=degree)
+    # Round
+    return np.round(continuous_samples).astype(np.int64)
