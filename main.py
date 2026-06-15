@@ -1,6 +1,6 @@
 """Run key generation and start party threads."""
 
-from distributed_pq_signatures import ProjectParameters, SigningSession, create_party_threads, ds2_keygen
+from distributed_pq_signatures import ProjectParameters, SigningSession, create_party_threads, ds2_keygen, sign
 
 
 def main() -> None:
@@ -24,6 +24,7 @@ def main() -> None:
             f"s_j={party_thread.secret_share.shape}, "
             f"t_j={party_thread.public_share.shape}"
         )
+        sign(party_thread.name, "message", session, params)
 
     for party_thread in party_threads:
         party_thread.start()
