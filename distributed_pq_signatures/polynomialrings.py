@@ -78,11 +78,9 @@ def matrix_vector_mul(matrix, vector, q):
 def scalar_vector_mul(poly, vector, q):
     """Multiply a single polynomial by each polynomial in a vector over R_q."""
     degree = len(poly)
-    for v in vector:
-        print(v)
 
     return np.array(
-        [negacyclic_mul(poly.T, v, q) for v in vector]            
+        [negacyclic_mul(poly, v, q) for v in vector]            
                     , dtype=object)
 
 def make_abar(public_random_matrix, k, l, degree, q):
