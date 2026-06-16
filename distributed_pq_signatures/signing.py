@@ -27,9 +27,8 @@ def H0(com_n: np.array, mu: bytes, pk: PublicKey, params) -> np.ndarray:
     """
 
     pk_bytes = pk.public_random_matrix.tobytes() + pk.public_t.tobytes()
-    
-    # 1. Serialize the inputs to create a seed
-    seed = com_n.tobytes() + mu.encode('utf-8') + pk_bytes
+
+    seed = com_n.tobytes() + mu + pk_bytes
     
     # 2. Setup SHAKE-256 to generate deterministic randomness
     shake = hashlib.shake_256()
@@ -116,60 +115,112 @@ def rejection_sampling(z_n: np.ndarray, y_n: np.ndarray, params) -> bool:
 def sign(party, message, session, params):
     """DS3.Sign_j for one party."""
 
+    print(f"[{party.name}] Beginning signing procedure ...")
 
-    #3. 
+    restart = True
+    while(restart):
+        
+        #3. 
+        received_z_n_r_n_tuples = {}
+        com_dict = {}
+        abort = False
+        restart = False
 
-    com_dict = {}
-    abort = False
+        ####################### - from 1 - 2, REPLACE WITH REAL VALUES LATER ##################### 
+                # com - tuple of matrices: m by m' and k by m'
+        m = 2
+        m_prime = 2*m
 
-    ###### - from 1 - 2 #########
-    y_n = np.zeros((party.params.secret_vector_length, party.params.polynomial_degree), dtype=np.int64)
-    for i in range(party.params.secret_vector_length):
-        y_n[i] = sample_discrete_gaussian_poly(party.params.polynomial_degree, party.params.gaussian_sigma)
+        r_n = np.zeros((m_prime, params.polynomial_degree), dtype=np.int64)
+        for i in range(m_prime):
+            r_n[i] = sample_discrete_gaussian_poly(params.polynomial_degree, params.gaussian_sigma) % params.modulus_q
 
-    # com - tuple of matrices: m by m' and k by m'
-    m = 2
-    m_prime = 2*m
+        y_n = np.zeros((party.params.secret_vector_length, party.params.polynomial_degree), dtype=np.int64)
+        for i in range(party.params.secret_vector_length):
+            y_n[i] = sample_discrete_gaussian_poly(party.params.polynomial_degree, party.params.gaussian_sigma) % party.params.modulus_q
 
-    np.random.seed(42)  # For reproducibility
+        np.random.seed(42)  # For reproducibility
 
-    com1 = np.array([
-        [np.random.randint(0, params.modulus_q, params.polynomial_degree) for _ in range(m_prime)]
-        for _ in range(params.matrix_rows_k + m)
-    ])
+        com1 = np.array([
+            [np.random.randint(0, params.modulus_q, params.polynomial_degree) for _ in range(m_prime)]
+            for _ in range(params.matrix_rows_k + m)
+        ])
 
-    com2 = np.array([
-        [np.random.randint(0, params.modulus_q, params.polynomial_degree) for _ in range(m_prime)]
-        for _ in range(params.matrix_rows_k + m)
-    ])
+        com2 = np.array([
+            [np.random.randint(0, params.modulus_q, params.polynomial_degree) for _ in range(m_prime)]
+            for _ in range(params.matrix_rows_k + m)
+        ])
 
-    # Create the com tuple
-    h2 = H4(com2)
-    h1 = H4(com1)
+        # Create the com tuple
+        h2 = H4(com2)
+        h1 = H4(com1)
 
-    com_dict[h1] = com1
-    com_dict[h2] = com2
+        com_dict[h1] = com1
+        com_dict[h2] = com2
 
-    ###### - end from 1 - 2 #########
+        ####################### - from 1 - 2, REPLACE WITH REAL VALUES LATER ##################### 
 
-    #3.a + 3.b
-    final_com = np.zeros_like(com1)
-    for hash in com_dict:
-        if hash != H4(com_dict[hash]):
-            abort = True
-        final_com = final_com + com_dict[hash]
+        # 3.a + 3.b
+        final_com = np.zeros_like(com1)
+        
+        for h, com in com_dict.items():
+            # Check if the hash of the commitment matches the broadcasted hash
+            if h != H4(com):
+                abort = True
+                
+            final_com = final_com + com
 
-    #TODO: send out abort - do an exception
+        # Raise the error if the abort flag was triggered
+        if abort:
+            raise RuntimeError("ABORT: Hash mismatch! A party sent an invalid commitment.")
 
-    #3.c
-    c = H0(final_com, message, party.public_key, params)
+        #3.c
+        c = H0(final_com, message, party.public_key, params)
 
 
-    #3.d
-    z = scalar_vector_mul(c, party.secret_share, params.modulus_q) + y_n % params.modulus_q
+        #3.d
+        z_n = (scalar_vector_mul(c, party.secret_share, params.modulus_q) + y_n) % params.modulus_q
+        #turn back zn to int64 array
+        z_n = z_n.astype(np.int64)
 
-    #3.e
-    abort = rejection_sampling(z, y_n, params)
+        #3.e
+        local_restart = rejection_sampling(z_n, y_n, params)
+
+        if local_restart:
+            print(f"[{party.name}] Sending Restart to the other party...")
+            party.broadcast("Rejection_sampling_result", "RESTART")
+        else:
+            print(f"[{party.name}] Sending z_n and rn to the other party...")
+            party.broadcast("Rejection_sampling_result", (z_n, r_n))
+
+        #network synchronisation
+
+        print(f"[{party.name}] Waiting for Rejection sampling results from all other parties...")
+        network_responses = party.receive_from_all("Rejection_sampling_result")
+
+        anyone_restarted = False
+        if local_restart:
+            anyone_restarted = True
+            
+        for sender_id, network_response in network_responses.items():
+            if network_response == "RESTART":
+                anyone_restarted = True
+                
+        # Make the final decision
+        if anyone_restarted:
+            print(f"[{party.name}] A party aborted. Restarting the loop from Step 1...")
+            restart = True
+        else:
+            print(f"[{party.name}] All parties succeeded! Breaking loop to finalize signature.")
+            restart = False
+            received_z_n_r_n_tuples = network_responses
+
+
+    # print((z_n, r_n))
+    #4a
+
+    # for z_party, r_party in received_z_n_r_n_tuples:
+
 
 
 

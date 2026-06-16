@@ -119,7 +119,7 @@ class PartyThread(threading.Thread):
             self.session.start_barrier.wait()  # All parties begin the session together.
 
             if self.session.run_sign:
-                self.signature_share = sign(self, self.session.message, self.session)
+                self.signature_share = sign(self, self.session.message, self.session, self.params)
 
             self.session.finish_barrier.wait()  # All parties finish the session together.
         except Exception as error:
