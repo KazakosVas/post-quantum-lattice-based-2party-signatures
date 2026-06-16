@@ -92,3 +92,14 @@ def h3_cgen(message: bytes, public_key, params) -> dict:
         "A_hat_1": A_hat_1,
         "A_hat_2": A_hat_2
     }
+
+def h4(com_n: np.array) -> bytes:
+    """
+    H4: Hashes the commitment to a 256-bit string.
+    """
+    
+    # Serialize the matrices into bytes
+    com_bytes = com_n.tobytes()
+    
+    # Hash using SHA-256 to get exactly 256 bits (32 bytes) [cite: 38]
+    return hashlib.sha256(com_bytes).digest()
