@@ -3,6 +3,9 @@
 import hashlib
 import numpy as np
 
+from .keygen import PublicKey
+from .polynomialrings import matrix_vector_mul, mod_q, sample_discrete_gaussian_poly, scalar_vector_mul
+
 def H4(com_n: np.array) -> bytes:
     """
     H4: Hashes the commitment to a 256-bit string.
@@ -15,20 +18,13 @@ def H4(com_n: np.array) -> bytes:
     return hashlib.sha256(com_bytes).digest()
 
 
-def H0(com_n: np.array, mu: bytes, pk: tuple[int, int], params) -> np.ndarray:
+def H0(com_n: np.array, mu: bytes, pk: PublicKey, params) -> np.ndarray:
     """
     H0: Derives the challenge polynomial 'c' from the commitment, message, and public key.
     Returns an Nx1 vector with exactly kappa non-zero elements (+1 or -1).
     """
 
-    # Unpack the integer tuple
-    pk_1, pk_2 = pk
-    
-    # Convert each integer to an 8-byte (64-bit) representation.
-    # We use signed=True in case the integers are negative, 
-    # and byteorder='big' (standard network byte order).
-    pk_bytes = pk_1.to_bytes(8, byteorder='big', signed=True) + \
-               pk_2.to_bytes(8, byteorder='big', signed=True)
+    pk_bytes = pk.public_random_matrix.tobytes() + pk.public_t.tobytes()
     
     # 1. Serialize the inputs to create a seed
     seed = com_n.tobytes() + mu.encode('utf-8') + pk_bytes
@@ -75,8 +71,14 @@ def sign(party, message, session, params):
 
 
     #3. 
+
     com_dict = {}
     abort = 0
+
+    ###### - from 1 - 2 #########
+    y_n = np.zeros((party.params.secret_vector_length, party.params.polynomial_degree), dtype=np.int64)
+    for i in range(party.params.secret_vector_length):
+        y_n[i] = sample_discrete_gaussian_poly(party.params.polynomial_degree, party.params.gaussian_sigma)
 
     # com - tuple of matrices: m by m' and k by m'
     m = 2
@@ -101,6 +103,7 @@ def sign(party, message, session, params):
     com_dict[h1] = com1
     com_dict[h2] = com2
 
+    ###### - end from 1 - 2 #########
 
     #3.a + 3.b
     final_com = np.zeros_like(com1)
@@ -112,8 +115,13 @@ def sign(party, message, session, params):
     #TODO: send out abort - do an exception
 
     #3.c
-    c = H0(final_com, message, party.public_share.shape, params)
+    c = H0(final_com, message, party.public_key, params)
+
 
     #3.d
+    z = scalar_vector_mul(c, party.secret_share, params.modulus_q) + y_n
+
+    #3.a
+
 
     

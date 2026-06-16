@@ -44,7 +44,10 @@ def negacyclic_mul(a, b, q):
 
     for i in range(degree):
         for j in range(degree):
-            product = int(a[i]) * int(b[j])  # Coefficient product in Z.
+            try:
+                product = int(a[i]) * int(b[j])  # Coefficient product in Z.
+            except ValueError as e:
+                print(f"Error {e}")
             exponent = i + j  # Power of X before reducing by X^N + 1.
 
             if exponent < degree:
@@ -72,6 +75,15 @@ def matrix_vector_mul(matrix, vector, q):
 
     return output
 
+def scalar_vector_mul(poly, vector, q):
+    """Multiply a single polynomial by each polynomial in a vector over R_q."""
+    degree = len(poly)
+    for v in vector:
+        print(v)
+
+    return np.array(
+        [negacyclic_mul(poly.T, v, q) for v in vector]            
+                    , dtype=object)
 
 def make_abar(public_random_matrix, k, l, degree, q):
     """Build Abar = [A | I]."""
@@ -83,3 +95,11 @@ def make_abar(public_random_matrix, k, l, degree, q):
         abar[i, l + i, 0] = 1  # Right block is the identity matrix over R_q.
 
     return abar
+
+def sample_discrete_gaussian_poly(degree, sigma):
+    """
+    Sample one polynomial from the discrete Gaussian distribution D_s.
+    """
+    continuous_samples = np.random.normal(loc=0.0, scale=sigma, size=degree)
+    # Round
+    return np.round(continuous_samples).astype(np.int64)
