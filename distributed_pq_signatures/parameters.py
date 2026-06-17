@@ -41,3 +41,7 @@ class ProjectParameters:
             * self.secret_infinity_norm_nu
             * sqrt(self.polynomial_degree * self.matrix_cols_l)
         )  # kappa * nu * sqrt(N * l), equal to 1920.
+        
+        # OUR PARAMETERS
+        self.m = 2
+        self.m_prime = 2 * self.m
