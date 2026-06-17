@@ -15,7 +15,7 @@ def main() -> None:
     print(f"Abar shape: {keygen_result.abar.shape}")
     print(f"t shape: {keygen_result.public_key.public_t.shape}")
 
-    session = SigningSession(params.party_count, message=b"example message", run_sign=False)
+    session = SigningSession(params.party_count, message=b"example message", run_sign=True)
     party_threads = create_party_threads(keygen_result, session)
 
     for party_thread in party_threads:
