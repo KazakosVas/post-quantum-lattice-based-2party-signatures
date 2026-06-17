@@ -3,7 +3,10 @@
 import threading
 import time
 
-from signing import sign
+try:
+    from .signing import sign
+except ImportError:
+    from signing import sign
 
 
 class SigningSession:

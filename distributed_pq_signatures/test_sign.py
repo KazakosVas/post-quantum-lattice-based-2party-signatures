@@ -1,9 +1,15 @@
 import numpy as np
 
-from keygen import ds2_keygen
-from party import SigningSession, create_party_threads
-from parameters import ProjectParameters
-from polynomialrings import centered_mod_q
+try:
+    from .keygen import ds2_keygen
+    from .parameters import ProjectParameters
+    from .party import SigningSession, create_party_threads
+    from .polynomialrings import centered_mod_q
+except ImportError:
+    from keygen import ds2_keygen
+    from parameters import ProjectParameters
+    from party import SigningSession, create_party_threads
+    from polynomialrings import centered_mod_q
 # -----------------------------------------------------------------------------
 
 

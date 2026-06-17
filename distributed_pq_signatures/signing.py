@@ -1,9 +1,23 @@
-from polynomialrings import matrix_vector_mul, mod_q, sample_discrete_gaussian_poly, scalar_vector_mul, centered_mod_q
+try:
+    from .polynomialrings import (
+        centered_mod_q,
+        matrix_vector_mul,
+        mod_q,
+        sample_discrete_gaussian_poly,
+        scalar_vector_mul,
+    )
+    from .random_oracles import h0, h3_cgen, h4
+except ImportError:
+    from polynomialrings import (
+        centered_mod_q,
+        matrix_vector_mul,
+        mod_q,
+        sample_discrete_gaussian_poly,
+        scalar_vector_mul,
+    )
+    from random_oracles import h0, h3_cgen, h4
 import numpy as np
-from random_oracles import h0, h4, h3_cgen
 
-import hashlib
-import numpy as np
 import secrets
 import math
 
@@ -143,14 +157,15 @@ def sign(party, message, session, params):
         #3. 
 
         # 3.a + 3.b
+        com_dict[party.party_id] = com_n
         final_com = np.zeros_like(com_n)
         
         for other_id, other_com in com_dict.items():
             # Check if the hash of the commitment matches the broadcasted hash
-            if hash_dict[other_id] != h4(other_com):
+            if other_id != party.party_id and hash_dict[other_id] != h4(other_com):
                 abort = True
                 
-            final_com = final_com + other_com
+            final_com = mod_q(final_com + other_com, params.modulus_q)
 
         # Raise the error if the abort flag was triggered
         if abort:
@@ -166,9 +181,9 @@ def sign(party, message, session, params):
         z_n = z_n.astype(np.int64)
 
         #3.e
-        local_restart = rejection_sampling(z_n, y_n, params)
+        local_accepted = rejection_sampling(z_n, y_n, params)
 
-        if local_restart:
+        if not local_accepted:
             print(f"[{party.name}] Sending Restart to the other party...")
             party.broadcast("Rejection_sampling_result", "RESTART")
         else:
@@ -181,7 +196,7 @@ def sign(party, message, session, params):
         network_responses = party.receive_from_all("Rejection_sampling_result")
 
         anyone_restarted = False
-        if local_restart:
+        if not local_accepted:
             anyone_restarted = True
             
         for sender_id, network_response in network_responses.items():
