@@ -5,8 +5,10 @@ import time
 
 try:
     from .signing import sign
+    from .verification import verify
 except ImportError:
     from signing import sign
+    from verification import verify
 
 
 class SigningSession:
@@ -98,6 +100,7 @@ class PartyThread(threading.Thread):
         self.params = params  # Public parameters.
         self.session = session  # Shared synchronization state.
         self.signature_share = None  # Output returned by sign.
+        self.signature_verify_result = None 
         self.error = None  # Stores an exception if this party fails.
 
     def broadcast(self, label, value):
@@ -122,7 +125,8 @@ class PartyThread(threading.Thread):
             self.session.start_barrier.wait()  # All parties begin the session together.
 
             if self.session.run_sign:
-                self.signature_share = sign(self, self.session.message, self.session, self.params)
+                self.signature_share = sign(self, self.session.message, self.params)
+                self.signature_verify_result = verify(self, self.session.message, self.signature_share,  self.public_key, self.abar, self.params)
 
             self.session.finish_barrier.wait()  # All parties finish the session together.
         except Exception as error:

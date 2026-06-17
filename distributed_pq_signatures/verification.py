@@ -1,0 +1,50 @@
+from typing import Tuple
+from .keygen import PublicKey
+from .parameters import ProjectParameters
+from .random_oracles import h0, h3_cgen
+from .polynomialrings import centered_mod_q, matrix_vector_mul, mod_q, sample_discrete_gaussian_poly, scalar_vector_mul, make_abar
+import math
+import numpy as np
+from .Lattice_based_statist_binding_comm import open_commitment
+
+def verify(party, message, signature: Tuple[np.ndarray, np.ndarray, np.ndarray], pk: PublicKey, public_matrix: np.ndarray, params: ProjectParameters) -> bool:
+    """
+    Verify a distributed signature.
+    
+    Args:
+        message: The message that was signed
+        signature: Tuple (com, z, r) from the signing protocol
+        pk: PublicKey object containing (public_random_matrix, public_t)
+        public_matrix: The public random matrix A
+        params: ProjectParameters
+    
+    Returns:
+        True if signature is valid, False otherwise
+    """
+    com, z, r = signature
+    
+    # Unpack the public key (pk is a PublicKey object, not a tuple)
+    t = pk.public_t
+    
+    ck = h3_cgen(message, pk, params)
+    c = h0(com, message, pk, params)
+    
+    # Compute w = Abar * z - c * t 
+    w = mod_q(
+        matrix_vector_mul(public_matrix, z, params.modulus_q)
+        - scalar_vector_mul(c, t, params.modulus_q),
+        params.modulus_q,
+    )
+ 
+    # Check ||z||_2 <= Bn (combined bound, since z is the combined/final signature)
+    z_centered = centered_mod_q(z, params.modulus_q)
+    norm_z = math.sqrt(np.sum(z_centered.astype(float) ** 2))
+ 
+    norm_ok = norm_z <= params.combined_l2_bound_Bn
+    open_ok = open_commitment(ck, com, r, w, params)
+ 
+    if not (norm_ok and open_ok):
+        return False
+ 
+    print(f"[{party.name}] Verification result: {True}")
+    return True
