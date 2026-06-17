@@ -5,9 +5,9 @@ This file implements the matrix generation and key-pair generation phases.
 
 import numpy as np
 
-from .parameters import ProjectParameters
-from .random_oracles import h1_matrix_commitment, h2_public_share_commitment
-from .polynomialrings import make_abar, matrix_vector_mul, mod_q, sample_small_poly, sample_uniform_poly
+from parameters import ProjectParameters
+from random_oracles import h1_matrix_commitment, h2_public_share_commitment
+from polynomialrings import make_abar, matrix_vector_mul, mod_q, sample_small_poly, sample_uniform_poly
 
 
 class PublicKey:

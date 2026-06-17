@@ -1,6 +1,6 @@
-from .polynomialrings import matrix_vector_mul, mod_q, sample_discrete_gaussian_poly, scalar_vector_mul, centered_mod_q
+from polynomialrings import matrix_vector_mul, mod_q, sample_discrete_gaussian_poly, scalar_vector_mul, centered_mod_q
 import numpy as np
-from .random_oracles import h0, h4, h3_cgen
+from random_oracles import h0, h4, h3_cgen
 
 import hashlib
 import numpy as np
@@ -81,6 +81,11 @@ def sign(party, message, session, params):
 
     restart = True
     received_z_n_r_n_tuples = {}
+
+    party.broadcast("public_share", party.public_share)
+    received_t_shares = party.receive_from_all("public_share")
+    t_shares = dict(received_t_shares)
+    t_shares[party.party_id] = party.public_share
 
     while(restart):
 
@@ -190,11 +195,70 @@ def sign(party, message, session, params):
         else:
             print(f"[{party.name}] All parties succeeded! Breaking loop to finalize signature.")
             restart = False
-            received_z_n_r_n_tuples = network_responses
+            received_z_n_r_n_tuples = dict(network_responses)
+            received_z_n_r_n_tuples[party.party_id] = (z_n, r_n)
+            final_com_n = final_com
 
 
-    # print((z_n, r_n))
-    #4a
+    B = params.share_l2_bound_B
+ 
+    z_total = None
+    r_total = None
+ 
+    for j, (z_j, r_j) in received_z_n_r_n_tuples.items():
+ 
+        # 4.a: reconstruct w_j := Abar * z_j - c * t_j and validate the share
+        t_j = t_shares[j]
+ 
+        w_j = mod_q(
+            matrix_vector_mul(party.abar, z_j, params.modulus_q)
+            - scalar_vector_mul(c, t_j, params.modulus_q),
+            params.modulus_q,
+        )
+ 
+        # ||z_j||_2 <= B
+        z_j_centered = centered_mod_q(z_j, params.modulus_q)
+        norm_z_j = math.sqrt(np.sum(z_j_centered.astype(float) ** 2))
+ 
+        norm_ok = norm_z_j <= B
+        open_ok = open_commitment(ck, com_dict.get(j, com_n), r_j, w_j, params)
+ 
+        if not (norm_ok and open_ok):
+            print(f"[{party.name}] ABORT: signature share from P{j} failed validation.")
+            party.broadcast("Final_result", "ABORT")
+            raise RuntimeError(f"ABORT: invalid signature share from party {j}.")
+ 
+        # 4.b: accumulate z := sum(z_j), r := sum(r_j)
+        z_total = z_j.copy() if z_total is None else mod_q(z_total + z_j, params.modulus_q)
+        r_total = r_j.copy() if r_total is None else mod_q(r_total + r_j, params.modulus_q)
+ 
+    print(f"[{party.name}] All shares validated. Producing final signature (com, z, r).")
+ 
+    return (final_com_n, z_total, r_total)
 
-    # for z_party, r_party in received_z_n_r_n_tuples:
 
+
+
+def open_commitment(ck: dict, com_j: np.ndarray, r_j: np.ndarray, w_j: np.ndarray, params) -> bool:
+    """
+    Open_ck(com_j, r_j, w_j) = 1 iff com_j is a valid commitment to w_j under randomness r_j.
+ 
+    Recomputes:
+        f1 = A_hat_1 * r_j
+        f2 = (A_hat_2 * r_j) + w_j
+        com_j' = vstack(f1, f2)
+    and checks com_j' == com_j.
+    """
+    q = params.modulus_q
+ 
+    A_hat_1 = ck["A_hat_1"]
+    A_hat_2 = ck["A_hat_2"]
+ 
+    f1 = matrix_vector_mul(A_hat_1, r_j, q)
+    f2_part1 = matrix_vector_mul(A_hat_2, r_j, q)
+    f2 = mod_q(f2_part1 + w_j, q)
+ 
+    com_j_prime = np.vstack((f1, f2))
+ 
+    return np.array_equal(mod_q(com_j_prime, q), mod_q(com_j, q))
+ 

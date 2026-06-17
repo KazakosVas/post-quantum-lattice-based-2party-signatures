@@ -3,7 +3,7 @@
 import threading
 import time
 
-from .signing import sign
+from signing import sign
 
 
 class SigningSession:
