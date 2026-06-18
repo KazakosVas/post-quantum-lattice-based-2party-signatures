@@ -93,6 +93,8 @@ def main():
     check_norm_bound(party_threads, params)
     print("OK: norm bound check passed")
 
+    
+
     print("\nAll checks passed.")
 
 

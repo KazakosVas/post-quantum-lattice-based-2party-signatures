@@ -1,11 +1,21 @@
-from typing import Tuple
-from .keygen import PublicKey
-from .parameters import ProjectParameters
-from .random_oracles import h0, h3_cgen
-from .polynomialrings import centered_mod_q, matrix_vector_mul, mod_q, sample_discrete_gaussian_poly, scalar_vector_mul, make_abar
-import math
-import numpy as np
-from .Lattice_based_statist_binding_comm import open_commitment
+try:
+    from typing import Tuple
+    from .keygen import PublicKey
+    from .parameters import ProjectParameters
+    from .random_oracles import h0, h3_cgen
+    from .polynomialrings import centered_mod_q, matrix_vector_mul, mod_q, sample_discrete_gaussian_poly, scalar_vector_mul, make_abar
+    import math
+    import numpy as np
+    from .Lattice_based_statist_binding_comm import open_commitment
+except ImportError:
+    from typing import Tuple
+    from keygen import PublicKey
+    from parameters import ProjectParameters
+    from random_oracles import h0, h3_cgen
+    from polynomialrings import centered_mod_q, matrix_vector_mul, mod_q, sample_discrete_gaussian_poly, scalar_vector_mul, make_abar
+    import math
+    import numpy as np
+    from Lattice_based_statist_binding_comm import open_commitment
 
 def verify(party, message, signature: Tuple[np.ndarray, np.ndarray, np.ndarray], pk: PublicKey, public_matrix: np.ndarray, params: ProjectParameters) -> bool:
     """

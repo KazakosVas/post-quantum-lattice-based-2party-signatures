@@ -1,9 +1,17 @@
-from .polynomialrings import (
-        matrix_vector_mul,
-        mod_q,
-        sample_discrete_gaussian_poly,
-    )
-import numpy as np
+try:
+    from .polynomialrings import (
+            matrix_vector_mul,
+            mod_q,
+            sample_discrete_gaussian_poly,
+        )
+    import numpy as np
+except ImportError:
+    from polynomialrings import (
+            matrix_vector_mul,
+            mod_q,
+            sample_discrete_gaussian_poly,
+        )
+    import numpy as np
 
 def commit(ck: dict, w_n: np.ndarray, params):
     """
