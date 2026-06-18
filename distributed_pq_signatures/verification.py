@@ -17,7 +17,7 @@ except ImportError:
     import numpy as np
     from Lattice_based_statist_binding_comm import open_commitment
 
-def verify(party, message, signature: Tuple[np.ndarray, np.ndarray, np.ndarray], pk: PublicKey, public_matrix: np.ndarray, params: ProjectParameters) -> bool:
+def verify(message, signature: Tuple[np.ndarray, np.ndarray, np.ndarray], pk: PublicKey, public_matrix: np.ndarray, params: ProjectParameters) -> bool:
     """
     Verify a distributed signature.
     
@@ -56,5 +56,4 @@ def verify(party, message, signature: Tuple[np.ndarray, np.ndarray, np.ndarray],
     if not (norm_ok and open_ok):
         return False
  
-    print(f"[{party.name}] Verification result: {True}")
     return True

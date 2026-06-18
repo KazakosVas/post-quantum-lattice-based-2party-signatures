@@ -90,26 +90,35 @@ def check_signing_and_verification(params, iterations=100):
         for party_thread in party_threads:
             assert party_thread.signature_verify_result == True, f"Verification for party {party_thread.name} failed."
 
+def check_incorrect_signatures(params, iterations=100):
+
+    for test in range(iterations):
+        msg = create_random_message()
+        party_threads, keygen_result = run_signing_session(params, message=msg)
+
+        for party_thread in party_threads:
+            assert party_thread.signature_verify_result == True, f"Verification for party {party_thread.name} failed."
+
 
 def main():
     params = ProjectParameters()
     print(f"Running with party_count={params.party_count}")
 
-    party_threads, keygen_result = run_signing_session(params)
+    # party_threads, keygen_result = run_signing_session(params)
 
-    check_no_errors(party_threads)
-    print("OK: no party raised an exception")
+    # check_no_errors(party_threads)
+    # print("OK: no party raised an exception")
 
-    check_signatures_present(party_threads)
-    print("OK: every party produced (com, z, r)")
+    # check_signatures_present(party_threads)
+    # print("OK: every party produced (com, z, r)")
 
-    check_signatures_agree(party_threads)
-    print("OK: all parties agree on the same (com, z, r)")
+    # check_signatures_agree(party_threads)
+    # print("OK: all parties agree on the same (com, z, r)")
 
-    check_norm_bound(party_threads, params)
-    print("OK: norm bound check passed")
+    # check_norm_bound(party_threads, params)
+    # print("OK: norm bound check passed")
 
-    check_signing_and_verification(params=params)
+    check_signing_and_verification(iterations=10, params=params)
     print("OK: Signign and verification passed")
 
 

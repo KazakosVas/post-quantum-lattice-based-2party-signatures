@@ -14,10 +14,11 @@ except ImportError:
 class SigningSession:
     """Shared synchronization state for one signing session."""
 
-    def __init__(self, party_count, message=None, run_sign=False):
+    def __init__(self, party_count, message=None, run_sign=False, run_verify=False):
         self.party_count = party_count  # Number of party threads.
         self.message = message  # Message for the signing session.
         self.run_sign = run_sign  # Whether PartyThread.run calls sign.
+        self.run_verify = run_verify     # Whether PartyThread.run calls verify.
         self.message_condition = threading.Condition()  # Coordinates inbox reads and writes.
         self.inboxes = {}  # One inbox per party.
         self.start_barrier = threading.Barrier(party_count)  # Wait until all parties are ready.
@@ -126,7 +127,8 @@ class PartyThread(threading.Thread):
 
             if self.session.run_sign:
                 self.signature_share = sign(self, self.session.message, self.params)
-                self.signature_verify_result = verify(self, self.session.message, self.signature_share,  self.public_key, self.abar, self.params)
+            if self.session.run_verify:
+                self.signature_verify_result = verify(self.session.message, self.signature_share,  self.public_key, self.abar, self.params)
 
             self.session.finish_barrier.wait()  # All parties finish the session together.
         except Exception as error:
