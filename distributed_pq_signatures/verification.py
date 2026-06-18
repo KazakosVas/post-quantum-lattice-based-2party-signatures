@@ -2,12 +2,12 @@ from typing import Tuple
 from .keygen import PublicKey
 from .parameters import ProjectParameters
 from .random_oracles import h0, h3_cgen
-from .polynomialrings import centered_mod_q, matrix_vector_mul, mod_q, sample_discrete_gaussian_poly, scalar_vector_mul, make_abar
+from .polynomialrings import centered_mod_q, matrix_vector_mul, mod_q, scalar_vector_mul
 import math
 import numpy as np
 from .Lattice_based_statist_binding_comm import open_commitment
 
-def verify(party, message, signature: Tuple[np.ndarray, np.ndarray, np.ndarray], pk: PublicKey, public_matrix: np.ndarray, params: ProjectParameters) -> bool:
+def verify(party, message, signature: Tuple[np.ndarray, np.ndarray, np.ndarray], pk: PublicKey, abar: np.ndarray, params: ProjectParameters) -> bool:
     """
     Verify a distributed signature.
     
@@ -15,7 +15,7 @@ def verify(party, message, signature: Tuple[np.ndarray, np.ndarray, np.ndarray],
         message: The message that was signed
         signature: Tuple (com, z, r) from the signing protocol
         pk: PublicKey object containing (public_random_matrix, public_t)
-        public_matrix: The public random matrix A
+        abar: The public matrix Abar = [A | I]
         params: ProjectParameters
     
     Returns:
@@ -31,7 +31,7 @@ def verify(party, message, signature: Tuple[np.ndarray, np.ndarray, np.ndarray],
     
     # Compute w = Abar * z - c * t 
     w = mod_q(
-        matrix_vector_mul(public_matrix, z, params.modulus_q)
+        matrix_vector_mul(abar, z, params.modulus_q)
         - scalar_vector_mul(c, t, params.modulus_q),
         params.modulus_q,
     )

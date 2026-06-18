@@ -45,3 +45,9 @@ class ProjectParameters:
         # OUR PARAMETERS
         self.m = 2
         self.m_prime = 2 * self.m
+
+        self.commitment_randomness_l2_bound = (
+            self.tail_gamma
+            * self.gaussian_sigma
+            * sqrt(self.polynomial_degree * self.m_prime * self.party_count)
+        )  # Commitment opening bound for aggregated randomness r.

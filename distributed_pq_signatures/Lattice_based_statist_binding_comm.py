@@ -3,6 +3,7 @@ from .polynomialrings import (
         mod_q,
         sample_discrete_gaussian_poly,
     )
+import math
 import numpy as np
 
 def commit(ck: dict, w_n: np.ndarray, params):
@@ -42,7 +43,7 @@ def open_commitment(ck: dict, com_j: np.ndarray, r_j: np.ndarray, w_j: np.ndarra
         f1 = A_hat_1 * r_j
         f2 = (A_hat_2 * r_j) + w_j
         com_j' = vstack(f1, f2)
-    and checks com_j' == com_j.
+    and checks com_j' == com_j and ||r_j||_2 <= B.
     """
     q = params.modulus_q
  
@@ -54,5 +55,7 @@ def open_commitment(ck: dict, com_j: np.ndarray, r_j: np.ndarray, w_j: np.ndarra
     f2 = mod_q(f2_part1 + w_j, q)
  
     com_j_prime = np.vstack((f1, f2))
+    norm_r_j = math.sqrt(np.sum(r_j.astype(float) ** 2))
+    norm_ok = norm_r_j <= params.commitment_randomness_l2_bound
  
-    return np.array_equal(mod_q(com_j_prime, q), mod_q(com_j, q))
+    return norm_ok and np.array_equal(mod_q(com_j_prime, q), mod_q(com_j, q))
