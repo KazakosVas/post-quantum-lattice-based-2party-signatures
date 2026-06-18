@@ -1,5 +1,8 @@
 import numpy as np
+<<<<<<< HEAD
 import secrets
+=======
+>>>>>>> main
 
 try:
     from .keygen import ds2_keygen
@@ -11,6 +14,7 @@ except ImportError:
     from parameters import ProjectParameters
     from party import SigningSession, create_party_threads
     from polynomialrings import centered_mod_q
+<<<<<<< HEAD
     
 # -----------------------------------------------------------------------------
 
@@ -20,6 +24,11 @@ def create_random_message(min_length=10, max_length=100):
     length = secrets.randbelow(max_length - min_length + 1) + min_length
     return secrets.token_bytes(length)
 
+=======
+# -----------------------------------------------------------------------------
+
+
+>>>>>>> main
 def run_signing_session(params, message=b"hello threshold signatures"):
     """Runs one full DS3.Gen + DS3.Sign session and returns the party threads."""
 
