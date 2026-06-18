@@ -90,7 +90,7 @@ class SigningSession:
 class PartyThread(threading.Thread):
     """One local thread representing one protocol party."""
 
-    def __init__(self, party_share, public_key, abar, params, session):
+    def __init__(self, party_share, public_key, abar, params, session, debug=False):
         thread_name = "P" + str(party_share.party_id)  # Thread name matches the party id.
         threading.Thread.__init__(self, name=thread_name)
 
@@ -104,6 +104,7 @@ class PartyThread(threading.Thread):
         self.signature_share = None  # Output returned by sign.
         self.signature_verify_result = None 
         self.error = None  # Stores an exception if this party fails.
+        self.debug = debug #A debug mode
 
     def broadcast(self, label, value):
         """Send a message to every other party."""
@@ -127,9 +128,11 @@ class PartyThread(threading.Thread):
             self.session.start_barrier.wait()  # All parties begin the session together.
 
             if self.session.run_sign:
-                self.signature = sign(self, self.secret_share, self.public_key, self.session.message, self.params)
+                self.signature = sign(self, self.secret_share, self.public_key, self.session.message, self.params, debug=self.debug)
             if self.session.run_verify:
                 self.signature_verify_result = verify(self.session.message, self.signature, self.public_key, self.params)
+                if self.debug:
+                    print(f"[{self.name}] Verification result: {self.signature_verify_result}")
 
             self.session.finish_barrier.wait()  # All parties finish the session together.
         except Exception as error:
@@ -139,7 +142,7 @@ class PartyThread(threading.Thread):
             self.session.finish_barrier.abort()
 
 
-def create_party_threads(keygen_result, session):
+def create_party_threads(keygen_result, session, debug=False):
     """Create one PartyThread for every party from DS2.Gen output."""
 
     party_threads = []
@@ -151,6 +154,7 @@ def create_party_threads(keygen_result, session):
             keygen_result.abar,
             keygen_result.params,
             session,
+            debug
         )
         party_threads.append(party_thread)
 

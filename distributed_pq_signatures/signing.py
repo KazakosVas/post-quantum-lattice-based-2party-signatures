@@ -60,14 +60,14 @@ def rejection_sampling(z_n: np.ndarray, y_n: np.ndarray, params) -> bool:
         return False  # Reject: Broadcast RESTART
     
     
-def sign(party, secret_share, public_key, message, params):
+def sign(party, secret_share, public_key, message, params, debug=False):
     """DS3.Sign_j for one party."""
 
-    print(f"[{party.name}] Beginning signing procedure ...")
+    if debug == True:
+        print(f"[{party.name}] Beginning signing procedure ...")
 
     restart = True
     received_z_n_r_n_tuples = {}
-
     party.broadcast("public_share", party.public_share)
     received_t_shares = party.receive_from_all("public_share")
     t_shares = dict(received_t_shares)
@@ -77,8 +77,8 @@ def sign(party, secret_share, public_key, message, params):
 
         abort = False
         restart = False
-
-        print(f"[{party.name}] Starting DS3 Sign on message: {message}")
+        if debug == True:
+            print(f"[{party.name}] Starting DS3 Sign on message: {message}")
     
         # Inputs 3.
         ck = h3_cgen(message, public_key, party.params)
@@ -105,25 +105,31 @@ def sign(party, secret_share, public_key, message, params):
         hash_dict = {}
 
         # 1.c. Send out h_n
-        print(f"[{party.name}] Sending hash h_n to the other party...")
+        if debug == True:
+            print(f"[{party.name}] Sending hash h_n to the other party...")
         party.broadcast("h4_hash", h_n)
         
-        print(f"[{party.name}] Waiting to receive hashes from other party...")
+        if debug:
+            print(f"[{party.name}] Waiting to receive hashes from other party...")
         received_hashes = party.receive_from_all("h4_hash")
         for other_id, other_hash in received_hashes.items():
-            print(f"[{party.name}] Received hash from P{other_id}: {other_hash.hex()[:16]}...")
+            if debug:
+                print(f"[{party.name}] Received hash from P{other_id}: {other_hash.hex()[:16]}...")
             hash_dict[other_id] = other_hash
 
         
         # 2.
-        print(f"[{party.name}] Sending com_n to the other party...")
+        if debug:
+            print(f"[{party.name}] Sending com_n to the other party...")
         party.broadcast("com_n", com_n)
         
-        print(f"[{party.name}] Waiting to receive com_n...")
+        if debug:
+            print(f"[{party.name}] Waiting to receive com_n...")
         received_coms = party.receive_from_all("com_n")
         
         for other_id, other_com in received_coms.items():
-            print(f"[{party.name}] Received commitment from P{other_id} (Matrix shape: {other_com.shape})")
+            if debug:
+                print(f"[{party.name}] Received commitment from P{other_id} (Matrix shape: {other_com.shape})")
             com_dict[other_id] = other_com
 
         #3. 
@@ -156,15 +162,18 @@ def sign(party, secret_share, public_key, message, params):
         local_accepted = rejection_sampling(z_n, y_n, params)
 
         if not local_accepted:
-            print(f"[{party.name}] Sending Restart to the other party...")
+            if debug:
+                print(f"[{party.name}] Sending Restart to the other party...")
             party.broadcast("Rejection_sampling_result", "RESTART")
         else:
-            print(f"[{party.name}] Sending z_n and rn to the other party...")
+            if debug:
+                print(f"[{party.name}] Sending z_n and rn to the other party...")
             party.broadcast("Rejection_sampling_result", (z_n, r_n))
 
         #network synchronisation
 
-        print(f"[{party.name}] Waiting for Rejection sampling results from all other parties...")
+        if debug:
+            print(f"[{party.name}] Waiting for Rejection sampling results from all other parties...")
         network_responses = party.receive_from_all("Rejection_sampling_result")
 
         anyone_restarted = False
@@ -177,10 +186,12 @@ def sign(party, secret_share, public_key, message, params):
                 
         # Make the final decision
         if anyone_restarted:
-            print(f"[{party.name}] A party aborted. Restarting the loop from Step 1...")
+            if debug:
+                print(f"[{party.name}] A party aborted. Restarting the loop from Step 1...")
             restart = True
         else:
-            print(f"[{party.name}] All parties succeeded! Breaking loop to finalize signature.")
+            if debug:
+                print(f"[{party.name}] All parties succeeded! Breaking loop to finalize signature.")
             restart = False
             received_z_n_r_n_tuples = dict(network_responses)
             received_z_n_r_n_tuples[party.party_id] = (z_n, r_n)
@@ -211,7 +222,8 @@ def sign(party, secret_share, public_key, message, params):
         open_ok = open_commitment(ck, com_dict.get(j, com_n), r_j, w_j, params)
  
         if not (norm_ok and open_ok):
-            print(f"[{party.name}] ABORT: signature share from P{j} failed validation.")
+            if debug:
+                print(f"[{party.name}] ABORT: signature share from P{j} failed validation.")
             party.broadcast("Final_result", "ABORT")
             raise RuntimeError(f"ABORT: invalid signature share from party {j}.")
  
@@ -219,7 +231,8 @@ def sign(party, secret_share, public_key, message, params):
         z_total = z_j.copy() if z_total is None else mod_q(z_total + z_j, params.modulus_q)
         r_total = r_j.copy() if r_total is None else r_total + r_j
  
-    print(f"[{party.name}] All shares validated. Producing final signature (com, z, r).")
+    if debug:
+        print(f"[{party.name}] All shares validated. Producing final signature (com, z, r).")
  
     return (final_com_n, z_total, r_total)
  

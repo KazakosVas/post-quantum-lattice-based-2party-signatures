@@ -1,18 +1,17 @@
 import numpy as np
 import secrets
+import sys
+import os
 
-try:
-    from .keygen import ds2_keygen
-    from .parameters import ProjectParameters
-    from .party import SigningSession, create_party_threads
-    from .polynomialrings import centered_mod_q
-    from .verification import verify
-except ImportError:
-    from keygen import ds2_keygen
-    from parameters import ProjectParameters
-    from party import SigningSession, create_party_threads
-    from polynomialrings import centered_mod_q
-    from verification import verify
+# Add parent directory to path so we can import distributed_pq_signatures
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+from distributed_pq_signatures.keygen import ds2_keygen
+from distributed_pq_signatures.parameters import ProjectParameters
+from distributed_pq_signatures.party import SigningSession, create_party_threads
+from distributed_pq_signatures.polynomialrings import centered_mod_q
+from distributed_pq_signatures.verification import verify
+
     
 # -----------------------------------------------------------------------------
 
@@ -22,7 +21,7 @@ def create_random_message(min_length=10, max_length=100):
     length = secrets.randbelow(max_length - min_length + 1) + min_length
     return secrets.token_bytes(length)
 
-def run_signing_session(params, message=b"hello threshold signatures"):
+def run_signing_session(params, message=b"hello threshold signatures", debug=False):
     """Runs one full DS3.Gen + DS3.Sign session and returns the party threads."""
 
     keygen_result = ds2_keygen(params)
@@ -33,7 +32,7 @@ def run_signing_session(params, message=b"hello threshold signatures"):
         run_sign=True,
     )
 
-    party_threads = create_party_threads(keygen_result, session)
+    party_threads = create_party_threads(keygen_result, session, debug=debug)
 
     for thread in party_threads:
         thread.start()
@@ -83,11 +82,11 @@ def check_norm_bound(party_threads, params):
     print(f"||z||_2 = {norm_z:.2f}, combined bound Bn = {Bn:.2f}")
     assert norm_z <= Bn, "Combined signature norm exceeds the combined bound Bn"
 
-def check_signing_and_verification(params, iterations=100):
+def check_signing_and_verification(params, iterations=100, debug=False):
 
-    for test in range(iterations):
+    for test_nr in range(iterations):
         msg = create_random_message()
-        party_threads, keygen_result = run_signing_session(params, message=msg)
+        party_threads, keygen_result = run_signing_session(params, message=msg, debug=debug)
 
         # Unpack the first party's signature
         first_com, first_z, first_r = party_threads[0].signature
@@ -102,12 +101,13 @@ def check_signing_and_verification(params, iterations=100):
         #check that a signature verification returns True for that message
         verification_result = verify(message=msg, signature=party_threads[0].signature, pk=keygen_result.public_key, params=params)
         assert verification_result, "Verification failed"
+        print(f"Iteration {test_nr} passed.")
 
-def check_incorrect_signatures(params, iterations=100):
+def check_incorrect_signatures(params, iterations=100, debug=False):
 
-    for test in range(iterations):
+    for test_nr in range(iterations):
         msg = create_random_message()
-        party_threads, keygen_result = run_signing_session(params, message=msg)
+        party_threads, keygen_result = run_signing_session(params, message=msg, debug=debug)
 
         signature = party_threads[0].signature
 
@@ -118,13 +118,18 @@ def check_incorrect_signatures(params, iterations=100):
 
         verification_result = verify(message=new_msg, signature=signature, pk=keygen_result.public_key, params=params)
         assert not verification_result, "Verification accepted incorrect signature"
+        print(f"Iteration {test_nr} passed.")
 
 
-def main():
+def main(debug=False, help=False):
+    if help:
+        print("Run with --debug flag to enable debugging information")
+        return
+
     params = ProjectParameters()
     print(f"Running with party_count={params.party_count}")
 
-    party_threads, keygen_result = run_signing_session(params)
+    party_threads, keygen_result = run_signing_session(params, debug=debug)
 
     check_no_errors(party_threads)
     print("OK: no party raised an exception")
@@ -138,10 +143,12 @@ def main():
     check_norm_bound(party_threads, params)
     print("OK: norm bound check passed")
 
-    check_signing_and_verification(iterations=10, params=params)
+    print("Checking signing and verification ....")
+    check_signing_and_verification(iterations=10, params=params, debug=debug)
     print("OK: Signign and verification passed")
 
-    check_incorrect_signatures(iterations=10, params=params)
+    print("Checking incorrect signature detection ....")
+    check_incorrect_signatures(iterations=10, params=params, debug=debug)
     print("OK: Checking incorrect signatures")
 
 
@@ -149,4 +156,6 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    debug = "--debug" in sys.argv
+    help = "--help" in sys.argv
+    main(debug=debug, help=help)
