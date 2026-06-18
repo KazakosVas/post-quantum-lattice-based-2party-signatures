@@ -24,6 +24,8 @@ class SigningSession:
         self.start_barrier = threading.Barrier(party_count)  # Wait until all parties are ready.
         self.round_barrier = threading.Barrier(party_count)  # Reusable wait point for signing rounds.
         self.finish_barrier = threading.Barrier(party_count)  # Wait before each thread exits.
+        self.messages_sent = 0  # Number of point-to-point messages sent.
+        self.messages_by_label = {}  # Communication grouped by protocol label.
 
         for party_id in range(1, party_count + 1):
             self.inboxes[party_id] = []  # Messages addressed to this party.
@@ -36,8 +38,18 @@ class SigningSession:
                 if receiver_id != sender_id:
                     message = (sender_id, label, value)
                     self.inboxes[receiver_id].append(message)
+                    self.messages_sent += 1
+                    self.messages_by_label[label] = self.messages_by_label.get(label, 0) + 1
 
             self.message_condition.notify_all()
+
+    def communication_summary(self):
+        """Return communication counters for the current signing session."""
+
+        return {
+            "messages_sent": self.messages_sent,
+            "messages_by_label": dict(self.messages_by_label),
+        }
 
     def receive_from_party(self, receiver_id, sender_id, label, timeout=None):
         """Receive one message with a label from one party."""
