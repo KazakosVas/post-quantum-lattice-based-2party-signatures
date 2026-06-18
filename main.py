@@ -1,12 +1,17 @@
 """Run key generation and start party threads."""
+import sys
 
 import time
 
 from distributed_pq_signatures import ProjectParameters, SigningSession, create_party_threads, ds2_keygen
 
 
-def main() -> None:
+def main(debug=False, help=False) -> None:
     """Run key generation and thread startup."""
+
+    if help:
+        print("Run with --debug flag to enable debugging information")
+        return
 
     params = ProjectParameters()
     keygen_result = ds2_keygen(params=params)
@@ -17,8 +22,8 @@ def main() -> None:
     print(f"Abar shape: {keygen_result.abar.shape}")
     print(f"t shape: {keygen_result.public_key.public_t.shape}")
 
-    session = SigningSession(params.party_count, message=b"example message", run_sign=True)
-    party_threads = create_party_threads(keygen_result, session)
+    session = SigningSession(params.party_count, message=b"example message", run_sign=True, run_verify=True)
+    party_threads = create_party_threads(keygen_result, session, debug=debug)
 
     for party_thread in party_threads:
         print(
@@ -53,4 +58,6 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    debug = "--debug" in sys.argv
+    help = "--help" in sys.argv
+    main(debug=debug, help=help)
