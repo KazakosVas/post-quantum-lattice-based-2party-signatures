@@ -4,6 +4,15 @@ import hashlib
 
 import numpy as np
 
+
+def _public_key_parts(public_key):
+    """Return (A, t) from either a PublicKey object or a literal (A, t) tuple."""
+
+    if isinstance(public_key, tuple):
+        return public_key
+
+    return public_key.public_random_matrix, public_key.public_t
+
 def encode_for_hash(item):
     """Turn a Python object used by the protocol into bytes."""
 
@@ -54,8 +63,9 @@ def h3_cgen(message: bytes, public_key, params) -> dict:
     Outputs the fully assembled commitment key ck = (A_hat_1, A_hat_2).
     """
     # create seed
-    A_bytes = public_key.public_random_matrix.tobytes()
-    t_bytes = public_key.public_t.tobytes()
+    public_random_matrix, public_t = _public_key_parts(public_key)
+    A_bytes = public_random_matrix.tobytes()
+    t_bytes = public_t.tobytes()
     h = hashlib.sha256()
     h.update(message + A_bytes + t_bytes)
     seed_int = int.from_bytes(h.digest(), byteorder='big')
@@ -111,7 +121,8 @@ def h0(com_n: np.array, mu: bytes, pk, params) -> np.ndarray:
     Returns an Nx1 vector with exactly kappa non-zero elements (+1 or -1).
     """
 
-    pk_bytes = pk.public_random_matrix.tobytes() + pk.public_t.tobytes()
+    public_random_matrix, public_t = _public_key_parts(pk)
+    pk_bytes = public_random_matrix.tobytes() + public_t.tobytes()
 
     seed = com_n.tobytes() + mu + pk_bytes
     
