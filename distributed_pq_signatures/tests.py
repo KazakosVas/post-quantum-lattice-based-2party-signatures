@@ -6,11 +6,13 @@ try:
     from .parameters import ProjectParameters
     from .party import SigningSession, create_party_threads
     from .polynomialrings import centered_mod_q
+    from .verification import verify
 except ImportError:
     from keygen import ds2_keygen
     from parameters import ProjectParameters
     from party import SigningSession, create_party_threads
     from polynomialrings import centered_mod_q
+    from verification import verify
     
 # -----------------------------------------------------------------------------
 
@@ -54,8 +56,8 @@ def check_no_errors(party_threads):
 def check_signatures_present(party_threads):
     """Every party should have produced a (com, z, r) tuple."""
     for thread in party_threads:
-        assert thread.signature_share is not None, f"{thread.name} produced no signature_share"
-        com, z, r = thread.signature_share
+        assert thread.signature is not None, f"{thread.name} produced no signature_share"
+        com, z, r = thread.signature
         assert com is not None, f"{thread.name}: com is None"
         assert z is not None, f"{thread.name}: z is None"
         assert r is not None, f"{thread.name}: r is None"
@@ -63,10 +65,10 @@ def check_signatures_present(party_threads):
 
 def check_signatures_agree(party_threads):
     """All parties should agree on the same final (com, z, r) — it's the combined output."""
-    first_com, first_z, first_r = party_threads[0].signature_share
+    first_com, first_z, first_r = party_threads[0].signature
 
     for thread in party_threads[1:]:
-        com, z, r = thread.signature_share
+        com, z, r = thread.signature
         assert np.array_equal(com, first_com), f"{thread.name} com differs from {party_threads[0].name}"
         assert np.array_equal(z, first_z), f"{thread.name} z differs from {party_threads[0].name}"
         assert np.array_equal(r, first_r), f"{thread.name} r differs from {party_threads[0].name}"
@@ -74,7 +76,7 @@ def check_signatures_agree(party_threads):
 
 def check_norm_bound(party_threads, params):
     """Sanity check: combined z should respect the combined bound Bn (loose check)."""
-    _, z, _ = party_threads[0].signature_share
+    _, z, _ = party_threads[0].signature
     z_centered = centered_mod_q(z, params.modulus_q)
     norm_z = np.sqrt(np.sum(z_centered.astype(float) ** 2))
     Bn = params.combined_l2_bound_Bn
@@ -87,8 +89,19 @@ def check_signing_and_verification(params, iterations=100):
         msg = create_random_message()
         party_threads, keygen_result = run_signing_session(params, message=msg)
 
-        # for party_thread in party_threads:
-        #     assert party_thread.signature_verify_result == True, f"Verification for party {party_thread.name} failed."
+        # Unpack the first party's signature
+        first_com, first_z, first_r = party_threads[0].signature
+        
+        # Compare all parties against the first party
+        for party_thread in party_threads[1:]:
+            com, z, r = party_thread.signature
+            assert np.array_equal(com, first_com), f"Party {party_thread.name} com differs"
+            assert np.array_equal(z, first_z), f"Party {party_thread.name} z differs"
+            assert np.array_equal(r, first_r), f"Party {party_thread.name} r differs"
+
+        #check that a signature verification returns True for that message
+        verification_result = verify(message=msg, signature=party_threads[0].signature, pk=keygen_result.public_key, params=params)
+        assert verification_result, "Verification failed"
 
 def check_incorrect_signatures(params, iterations=100):
 
@@ -96,30 +109,40 @@ def check_incorrect_signatures(params, iterations=100):
         msg = create_random_message()
         party_threads, keygen_result = run_signing_session(params, message=msg)
 
-        # for party_thread in party_threads:
-        #     assert party_thread.signature_verify_result == True, f"Verification for party {party_thread.name} failed."
+        signature = party_threads[0].signature
+
+        new_msg = create_random_message()
+        while new_msg == msg:
+            print("New message is the same as the first one, creating a new message to compare against ...")
+            new_msg = create_random_message()
+
+        verification_result = verify(message=new_msg, signature=signature, pk=keygen_result.public_key, params=params)
+        assert not verification_result, "Verification accepted incorrect signature"
 
 
 def main():
     params = ProjectParameters()
     print(f"Running with party_count={params.party_count}")
 
-    # party_threads, keygen_result = run_signing_session(params)
+    party_threads, keygen_result = run_signing_session(params)
 
-    # check_no_errors(party_threads)
-    # print("OK: no party raised an exception")
+    check_no_errors(party_threads)
+    print("OK: no party raised an exception")
 
-    # check_signatures_present(party_threads)
-    # print("OK: every party produced (com, z, r)")
+    check_signatures_present(party_threads)
+    print("OK: every party produced (com, z, r)")
 
-    # check_signatures_agree(party_threads)
-    # print("OK: all parties agree on the same (com, z, r)")
+    check_signatures_agree(party_threads)
+    print("OK: all parties agree on the same (com, z, r)")
 
-    # check_norm_bound(party_threads, params)
-    # print("OK: norm bound check passed")
+    check_norm_bound(party_threads, params)
+    print("OK: norm bound check passed")
 
     check_signing_and_verification(iterations=10, params=params)
     print("OK: Signign and verification passed")
+
+    check_incorrect_signatures(iterations=10, params=params)
+    print("OK: Checking incorrect signatures")
 
 
     print("\nAll checks passed.")

@@ -60,7 +60,7 @@ def rejection_sampling(z_n: np.ndarray, y_n: np.ndarray, params) -> bool:
         return False  # Reject: Broadcast RESTART
     
     
-def sign(party, message, params):
+def sign(party, secret_share, public_key, message, params):
     """DS3.Sign_j for one party."""
 
     print(f"[{party.name}] Beginning signing procedure ...")
@@ -81,7 +81,7 @@ def sign(party, message, params):
         print(f"[{party.name}] Starting DS3 Sign on message: {message}")
     
         # Inputs 3.
-        ck = h3_cgen(message, party.public_key, party.params)
+        ck = h3_cgen(message, public_key, party.params)
     
         # Signature Generation
         # 1.a. Sample yn and create wn
@@ -144,11 +144,11 @@ def sign(party, message, params):
             raise RuntimeError("ABORT: Hash mismatch! A party sent an invalid commitment.")
 
         #3.c
-        c = h0(final_com, message, party.public_key, params)
+        c = h0(final_com, message, public_key, params)
 
 
         #3.d
-        z_n = (scalar_vector_mul(c, party.secret_share, params.modulus_q) + y_n) % params.modulus_q
+        z_n = (scalar_vector_mul(c, secret_share, params.modulus_q) + y_n) % params.modulus_q
         #turn back zn to int64 array
         z_n = z_n.astype(np.int64)
 
