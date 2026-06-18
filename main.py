@@ -1,5 +1,8 @@
 """Run key generation and start party threads."""
 import sys
+
+import time
+
 from distributed_pq_signatures import ProjectParameters, SigningSession, create_party_threads, ds2_keygen
 
 
@@ -29,6 +32,8 @@ def main(debug=False, help=False) -> None:
             f"t_j={party_thread.public_share.shape}"
         )
 
+    start_time = time.perf_counter()
+
     for party_thread in party_threads:
         party_thread.start()
 
@@ -37,7 +42,19 @@ def main(debug=False, help=False) -> None:
         if party_thread.error is not None:
             raise party_thread.error
 
-    print("party threads started and synchronized")
+    elapsed_seconds = time.perf_counter() - start_time
+    communication = session.communication_summary()
+
+    print("signature generation completed")
+    print(f"runtime: {elapsed_seconds:.3f} seconds")
+    print(f"communication: {communication['messages_sent']} point-to-point messages")
+    print(
+        "communication by label: "
+        + ", ".join(
+            f"{label}={message_count}"
+            for label, message_count in communication["messages_by_label"].items()
+        )
+    )
 
 
 if __name__ == "__main__":
