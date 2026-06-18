@@ -1,30 +1,42 @@
 from typing import Tuple
-from .keygen import PublicKey
 from .parameters import ProjectParameters
 from .random_oracles import h0, h3_cgen
-from .polynomialrings import centered_mod_q, matrix_vector_mul, mod_q, scalar_vector_mul
+from .polynomialrings import centered_mod_q, make_abar, matrix_vector_mul, mod_q, scalar_vector_mul
 import math
 import numpy as np
 from .Lattice_based_statist_binding_comm import open_commitment
 
-def verify(party, message, signature: Tuple[np.ndarray, np.ndarray, np.ndarray], pk: PublicKey, abar: np.ndarray, params: ProjectParameters) -> bool:
+def _unpack_public_key(pk):
+    """Return (A, t) from either a PublicKey object or a literal (A, t) tuple."""
+
+    if isinstance(pk, tuple):
+        return pk
+
+    return pk.public_random_matrix, pk.public_t
+
+
+def verify(party, message, signature: Tuple[np.ndarray, np.ndarray, np.ndarray], pk, params: ProjectParameters) -> bool:
     """
     Verify a distributed signature.
     
     Args:
         message: The message that was signed
         signature: Tuple (com, z, r) from the signing protocol
-        pk: PublicKey object containing (public_random_matrix, public_t)
-        abar: The public matrix Abar = [A | I]
+        pk: Public key tuple (A, t)
         params: ProjectParameters
     
     Returns:
         True if signature is valid, False otherwise
     """
     com, z, r = signature
-    
-    # Unpack the public key (pk is a PublicKey object, not a tuple)
-    t = pk.public_t
+    public_random_matrix, t = _unpack_public_key(pk)
+    abar = make_abar(
+        public_random_matrix,
+        params.matrix_rows_k,
+        params.matrix_cols_l,
+        params.polynomial_degree,
+        params.modulus_q,
+    )
     
     ck = h3_cgen(message, pk, params)
     c = h0(com, message, pk, params)

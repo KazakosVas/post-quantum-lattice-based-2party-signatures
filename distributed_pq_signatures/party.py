@@ -126,7 +126,7 @@ class PartyThread(threading.Thread):
 
             if self.session.run_sign:
                 self.signature_share = sign(self, self.session.message, self.params)
-                self.signature_verify_result = verify(self, self.session.message, self.signature_share,  self.public_key, self.abar, self.params)
+                self.signature_verify_result = verify(self, self.session.message, self.signature_share, self.public_key, self.params)
 
             self.session.finish_barrier.wait()  # All parties finish the session together.
         except Exception as error:
