@@ -43,6 +43,11 @@ def print_case_summary(label, message, runs):
     """Run and print three measurements for one message."""
 
     print(f"{label} message ({len(message)} bytes)")  # Identify the benchmark case.
+    print(
+        "  Each run signs this one message once. "
+        "The time is the signing runtime, messages is the total communication, "
+        "and the dictionary shows how many messages were sent in each protocol step."
+    )
 
     runtimes = []  # Runtime for each run.
     message_counts = []  # Point-to-point message count for each run.
