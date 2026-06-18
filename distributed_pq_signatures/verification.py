@@ -17,31 +17,44 @@ except ImportError:
     import numpy as np
     from Lattice_based_statist_binding_comm import open_commitment
 
-def verify(party, message, signature: Tuple[np.ndarray, np.ndarray, np.ndarray], pk: PublicKey, public_matrix: np.ndarray, params: ProjectParameters) -> bool:
+def _unpack_public_key(pk):
+    """Return (A, t) from either a PublicKey object or a literal (A, t) tuple."""
+
+    if isinstance(pk, tuple):
+        return pk
+
+    return pk.public_random_matrix, pk.public_t
+
+
+def verify(message, signature: Tuple[np.ndarray, np.ndarray, np.ndarray], pk, params: ProjectParameters) -> bool:
     """
     Verify a distributed signature.
     
     Args:
         message: The message that was signed
         signature: Tuple (com, z, r) from the signing protocol
-        pk: PublicKey object containing (public_random_matrix, public_t)
-        public_matrix: The public random matrix A
+        pk: Public key tuple (A, t)
         params: ProjectParameters
     
     Returns:
         True if signature is valid, False otherwise
     """
     com, z, r = signature
-    
-    # Unpack the public key (pk is a PublicKey object, not a tuple)
-    t = pk.public_t
+    public_random_matrix, t = _unpack_public_key(pk)
+    abar = make_abar(
+        public_random_matrix,
+        params.matrix_rows_k,
+        params.matrix_cols_l,
+        params.polynomial_degree,
+        params.modulus_q,
+    )
     
     ck = h3_cgen(message, pk, params)
     c = h0(com, message, pk, params)
     
     # Compute w = Abar * z - c * t 
     w = mod_q(
-        matrix_vector_mul(public_matrix, z, params.modulus_q)
+        matrix_vector_mul(abar, z, params.modulus_q)
         - scalar_vector_mul(c, t, params.modulus_q),
         params.modulus_q,
     )
@@ -56,5 +69,4 @@ def verify(party, message, signature: Tuple[np.ndarray, np.ndarray, np.ndarray],
     if not (norm_ok and open_ok):
         return False
  
-    print(f"[{party.name}] Verification result: {True}")
     return True

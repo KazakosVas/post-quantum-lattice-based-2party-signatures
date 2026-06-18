@@ -217,7 +217,7 @@ def sign(party, message, params):
  
         # 4.b: accumulate z := sum(z_j), r := sum(r_j)
         z_total = z_j.copy() if z_total is None else mod_q(z_total + z_j, params.modulus_q)
-        r_total = r_j.copy() if r_total is None else mod_q(r_total + r_j, params.modulus_q)
+        r_total = r_j.copy() if r_total is None else r_total + r_j
  
     print(f"[{party.name}] All shares validated. Producing final signature (com, z, r).")
  
