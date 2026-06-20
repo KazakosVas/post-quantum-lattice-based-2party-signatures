@@ -2,8 +2,14 @@
 
 import contextlib
 import io
+import os
 import statistics
 import time
+
+try:
+    import psutil
+except ImportError:
+    psutil = None
 
 from distributed_pq_signatures import (
     ProjectParameters,
@@ -14,14 +20,26 @@ from distributed_pq_signatures import (
 
 
 def run_one_signature(message):
-    """Run one signing session and return timing plus communication counters."""
+    """Run one signing session and return timing, communication counters, and CPB metric.
+    
+    CPB is calculated using actual process CPU time (including both threads),
+    not wall-clock time, for accurate cycle counting.
+    """
 
     params = ProjectParameters()  # Load the assignment parameters.
     keygen_result = ds2_keygen(params=params)  # Generate vk and both secret shares.
     session = SigningSession(params.party_count, message=message, run_sign=True)  # One signing run.
     party_threads = create_party_threads(keygen_result, session)  # Local P1 and P2 threads.
 
-    start_time = time.perf_counter()  # Start measuring only the signing session.
+    # Measure wall-clock time for performance reporting
+    start_wall_time = time.perf_counter()
+    
+    # Measure CPU time (user + system) - includes both threads
+    if psutil is not None:
+        process = psutil.Process(os.getpid())
+        start_cpu_time = process.cpu_times().user + process.cpu_times().system
+    else:
+        start_cpu_time = os.times().user + os.times().system
 
     with contextlib.redirect_stdout(io.StringIO()):
         # Suppress the detailed per-party protocol logs during benchmarking.
@@ -33,10 +51,28 @@ def run_one_signature(message):
             if party_thread.error is not None:
                 raise party_thread.error
 
-    elapsed_seconds = time.perf_counter() - start_time  # Runtime for this signature.
+    elapsed_wall_time = time.perf_counter() - start_wall_time
+    
+    if psutil is not None:
+        elapsed_cpu_time = (process.cpu_times().user + process.cpu_times().system) - start_cpu_time
+    else:
+        elapsed_cpu_time = (os.times().user + os.times().system) - start_cpu_time
+    
     communication = session.communication_summary()  # Message counters from the mock network.
 
-    return elapsed_seconds, communication
+    # Calculate CPB (Cycles Per Byte) using actual CPU time, not wall-clock time
+    if psutil is not None:
+        try:
+            cpu_freq_hz = psutil.cpu_freq().current * 1e6  # Convert MHz to Hz
+        except (AttributeError, TypeError):
+            cpu_freq_hz = 2.4e9  # Default to 2.4 GHz if unavailable
+    else:
+        cpu_freq_hz = 2.4e9  # Default to 2.4 GHz if psutil not available
+    
+    cycles = elapsed_cpu_time * cpu_freq_hz
+    cpb = cycles / len(message) if len(message) > 0 else 0
+
+    return elapsed_wall_time, communication, cpb
 
 
 def print_case_summary(label, message, runs):
@@ -51,23 +87,27 @@ def print_case_summary(label, message, runs):
 
     runtimes = []  # Runtime for each run.
     message_counts = []  # Point-to-point message count for each run.
+    cpb_values = []  # CPB (Cycles Per Byte) for each run.
 
     for run_number in range(1, runs + 1):
-        runtime, communication = run_one_signature(message)  # Run one complete signature.
+        runtime, communication, cpb = run_one_signature(message)  # Run one complete signature.
         runtimes.append(runtime)
         message_counts.append(communication["messages_sent"])
+        cpb_values.append(cpb)
 
         print(
             f"  run {run_number}: "
             f"{runtime:.3f}s, "
             f"{communication['messages_sent']} messages, "
+            f"CPB: {cpb:.2f}, "
             f"{communication['messages_by_label']}"
         )
 
     print(
         f"  average: "
         f"{statistics.mean(runtimes):.3f}s, "
-        f"{statistics.mean(message_counts):.1f} messages"
+        f"{statistics.mean(message_counts):.1f} messages, "
+        f"CPB: {statistics.mean(cpb_values):.2f}"
     )
     print()
 
