@@ -1,7 +1,9 @@
 """Measure signing runtime for small and large messages."""
 
 import contextlib
+import csv
 import io
+import json
 import os
 import statistics
 import time
@@ -75,32 +77,71 @@ def run_one_signature(message):
     return elapsed_wall_time, communication, cpb
 
 
-def print_case_summary(label, message, runs):
-    """Run and print three measurements for one message."""
+def run_case_benchmark(label, message, runs):
+    """Run benchmark and return results as a list of dictionaries."""
+    
+    results = []
+    message_size = len(message)
+    
+    for run_number in range(1, runs + 1):
+        runtime, communication, cpb = run_one_signature(message)
+        results.append({
+            "message_label": label,
+            "message_size_bytes": message_size,
+            "run_number": run_number,
+            "runtime_seconds": runtime,
+            "messages_sent": communication["messages_sent"],
+            "messages_by_label": json.dumps(communication["messages_by_label"]),
+            "cpb": cpb,
+        })
+    
+    return results
+
+
+def save_results_to_csv(all_results, filename="benchmark_results.csv"):
+    """Save all benchmark results to a CSV file."""
+    
+    if not all_results:
+        print(f"No results to save.")
+        return
+    
+    fieldnames = ["message_label", "message_size_bytes", "run_number", 
+                  "runtime_seconds", "messages_sent", "messages_by_label", "cpb"]
+    
+    with open(filename, "w", newline="") as csvfile:
+        writer = csv.DictWriter(csvfile, fieldnames=fieldnames)
+        writer.writeheader()
+        writer.writerows(all_results)
+    
+    print(f"Results saved to {filename}")
+
+
+def print_case_summary(label, message, results):
+    """Print summary for one message benchmark case."""
 
     print(f"{label} message ({len(message)} bytes)")  # Identify the benchmark case.
     print(
         "  Each run signs this one message once. "
         "The time is the signing runtime, messages is the total communication, "
-        "and the dictionary shows how many messages were sent in each protocol step."
+        "and CPB is cycles per byte of the message."
     )
 
-    runtimes = []  # Runtime for each run.
-    message_counts = []  # Point-to-point message count for each run.
-    cpb_values = []  # CPB (Cycles Per Byte) for each run.
+    runtimes = []
+    message_counts = []
+    cpb_values = []
 
-    for run_number in range(1, runs + 1):
-        runtime, communication, cpb = run_one_signature(message)  # Run one complete signature.
-        runtimes.append(runtime)
-        message_counts.append(communication["messages_sent"])
-        cpb_values.append(cpb)
+    for result in results:
+        runtimes.append(result["runtime_seconds"])
+        message_counts.append(result["messages_sent"])
+        cpb_values.append(result["cpb"])
+        messages_by_label = json.loads(result["messages_by_label"])
 
         print(
-            f"  run {run_number}: "
-            f"{runtime:.3f}s, "
-            f"{communication['messages_sent']} messages, "
-            f"CPB: {cpb:.2f}, "
-            f"{communication['messages_by_label']}"
+            f"  run {result['run_number']}: "
+            f"{result['runtime_seconds']:.3f}s, "
+            f"{result['messages_sent']} messages, "
+            f"CPB: {result['cpb']:.2f}, "
+            f"{messages_by_label}"
         )
 
     print(
@@ -118,8 +159,17 @@ def main():
     small_message = b"hello"  # Small example message.
     big_message = b"A" * (1024 * 1024)  # 1 MiB message.
 
-    print_case_summary("Small", small_message, runs=3)  # Three small-message runs.
-    print_case_summary("Big", big_message, runs=3)  # Three big-message runs.
+    all_results = []
+    
+    small_results = run_case_benchmark("Small", small_message, runs=10)
+    all_results.extend(small_results)
+    print_case_summary("Small", small_message, small_results)
+    
+    big_results = run_case_benchmark("Big", big_message, runs=10)
+    all_results.extend(big_results)
+    print_case_summary("Big", big_message, big_results)
+    
+    save_results_to_csv(all_results)
 
 
 if __name__ == "__main__":

@@ -1,0 +1,21 @@
+message_label,message_size_bytes,run_number,runtime_seconds,messages_sent,messages_by_label,cpb
+Small,5,1,4.2472003500006394,38,"{""public_share"": 2, ""h4_hash"": 12, ""com_n"": 12, ""Rejection_sampling_result"": 12}",2040000000.0
+Small,5,2,5.884827012001551,56,"{""public_share"": 2, ""h4_hash"": 18, ""com_n"": 18, ""Rejection_sampling_result"": 18}",2831999999.999999
+Small,5,3,8.91086612899926,86,"{""public_share"": 2, ""h4_hash"": 28, ""com_n"": 28, ""Rejection_sampling_result"": 28}",4300800000.000001
+Small,5,4,2.142687929999738,14,"{""public_share"": 2, ""h4_hash"": 4, ""com_n"": 4, ""Rejection_sampling_result"": 4}",1031999999.9999993
+Small,5,5,5.29942733399912,50,"{""public_share"": 2, ""h4_hash"": 16, ""com_n"": 16, ""Rejection_sampling_result"": 16}",2548799999.999999
+Small,5,6,3.299555135999981,26,"{""public_share"": 2, ""h4_hash"": 8, ""com_n"": 8, ""Rejection_sampling_result"": 8}",1593600000.000002
+Small,5,7,2.6883357249989785,20,"{""public_share"": 2, ""h4_hash"": 6, ""com_n"": 6, ""Rejection_sampling_result"": 6}",1291200000.0000005
+Small,5,8,2.1268356410000706,14,"{""public_share"": 2, ""h4_hash"": 4, ""com_n"": 4, ""Rejection_sampling_result"": 4}",1027200000.0000002
+Small,5,9,1.5389183789993695,8,"{""public_share"": 2, ""h4_hash"": 2, ""com_n"": 2, ""Rejection_sampling_result"": 2}",743999999.9999987
+Small,5,10,4.306768704000206,38,"{""public_share"": 2, ""h4_hash"": 12, ""com_n"": 12, ""Rejection_sampling_result"": 12}",2073600000.0000033
+Big,1048576,1,1.5509552660005284,8,"{""public_share"": 2, ""h4_hash"": 2, ""com_n"": 2, ""Rejection_sampling_result"": 2}",3593.4448242187505
+Big,1048576,2,9.505271765998259,92,"{""public_share"": 2, ""h4_hash"": 30, ""com_n"": 30, ""Rejection_sampling_result"": 30}",21972.656250000004
+Big,1048576,3,3.2060367049998604,26,"{""public_share"": 2, ""h4_hash"": 8, ""com_n"": 8, ""Rejection_sampling_result"": 8}",7392.8833007812755
+Big,1048576,4,3.773160155000369,32,"{""public_share"": 2, ""h4_hash"": 10, ""com_n"": 10, ""Rejection_sampling_result"": 10}",8720.397949218739
+Big,1048576,5,2.6404179590008425,20,"{""public_share"": 2, ""h4_hash"": 6, ""com_n"": 6, ""Rejection_sampling_result"": 6}",6088.256835937525
+Big,1048576,6,5.9793366710000555,56,"{""public_share"": 2, ""h4_hash"": 18, ""com_n"": 18, ""Rejection_sampling_result"": 18}",13801.574707031252
+Big,1048576,7,19.794813247001002,200,"{""public_share"": 2, ""h4_hash"": 66, ""com_n"": 66, ""Rejection_sampling_result"": 66}",45776.36718749997
+Big,1048576,8,3.22347063000052,26,"{""public_share"": 2, ""h4_hash"": 8, ""com_n"": 8, ""Rejection_sampling_result"": 8}",7438.659667968783
+Big,1048576,9,4.905626693000158,44,"{""public_share"": 2, ""h4_hash"": 14, ""com_n"": 14, ""Rejection_sampling_result"": 14}",11329.650878906288
+Big,1048576,10,1.5345263500003057,8,"{""public_share"": 2, ""h4_hash"": 2, ""com_n"": 2, ""Rejection_sampling_result"": 2}",3547.6684570312436
