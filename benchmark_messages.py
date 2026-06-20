@@ -114,18 +114,23 @@ def run_case_benchmark(label, message, runs):
         sign_runtime, communication, sign_cpb, signature, vk, params = run_one_signature(message)
         verify_runtime, verify_cpb, verify_result = run_one_verification(message, signature, vk, params)
         
-        results.append({
+        result_dict = {
             "message_label": label,
             "message_size_bytes": message_size,
             "run_number": run_number,
             "sign_runtime_seconds": sign_runtime,
             "sign_cpb": sign_cpb,
             "messages_sent": communication["messages_sent"],
-            "messages_by_label": json.dumps(communication["messages_by_label"]),
             "verify_runtime_seconds": verify_runtime,
             "verify_cpb": verify_cpb,
             "verify_result": verify_result,
-        })
+        }
+        
+        # Flatten messages_by_label to separate columns
+        for label_name, count in communication["messages_by_label"].items():
+            result_dict[f"msg_{label_name}"] = count
+        
+        results.append(result_dict)
     
     return results
 
@@ -137,12 +142,26 @@ def save_results_to_csv(all_results, filename="benchmark_results.csv"):
         print(f"No results to save.")
         return
     
-    fieldnames = ["message_label", "message_size_bytes", "run_number", 
-                  "sign_runtime_seconds", "sign_cpb", "messages_sent", "messages_by_label",
-                  "verify_runtime_seconds", "verify_cpb", "verify_result"]
+    # Base fieldnames
+    base_fieldnames = ["message_label", "message_size_bytes", "run_number", 
+                       "sign_runtime_seconds", "sign_cpb", "messages_sent",
+                       "verify_runtime_seconds", "verify_cpb", "verify_result"]
+    
+    # Discover communication message labels from results
+    comm_labels = set()
+    for result in all_results:
+        for key in result.keys():
+            if key.startswith("msg_"):
+                comm_labels.add(key)
+    
+    # Sort for consistent column order
+    comm_labels = sorted(list(comm_labels))
+    
+    # Combine all fieldnames
+    fieldnames = base_fieldnames[:6] + comm_labels + base_fieldnames[6:]
     
     with open(filename, "w", newline="") as csvfile:
-        writer = csv.DictWriter(csvfile, fieldnames=fieldnames)
+        writer = csv.DictWriter(csvfile, fieldnames=fieldnames, restval=0)
         writer.writeheader()
         writer.writerows(all_results)
     
