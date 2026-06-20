@@ -17,7 +17,6 @@ class SigningSession:
     def __init__(self, party_count, message=None, run_sign=False, run_verify=False):
         self.party_count = party_count  # Number of party threads.
         self.message = message  # Message for the signing session.
-        self.signature = None
         self.run_sign = run_sign  # Whether PartyThread.run calls sign.
         self.run_verify = run_verify     # Whether PartyThread.run calls verify.
         self.message_condition = threading.Condition()  # Coordinates inbox reads and writes.

@@ -19,10 +19,40 @@ from distributed_pq_signatures import (
     create_party_threads,
     ds2_keygen,
 )
+from distributed_pq_signatures.verification import verify
+
+
+def get_cpu_frequency():
+    """Get CPU frequency in Hz."""
+    if psutil is not None:
+        try:
+            return psutil.cpu_freq().current * 1e6  # Convert MHz to Hz
+        except (AttributeError, TypeError):
+            return 2.4e9  # Default to 2.4 GHz if unavailable
+    else:
+        return 2.4e9  # Default to 2.4 GHz if psutil not available
+
+
+def measure_cpu_time():
+    """Get current CPU time in seconds."""
+    if psutil is not None:
+        process = psutil.Process(os.getpid())
+        return process.cpu_times().user + process.cpu_times().system
+    else:
+        return os.times().user + os.times().system
+
+
+def calculate_cpb(elapsed_cpu_time, message_length):
+    """Calculate CPB from CPU time and message length."""
+    if message_length == 0:
+        return 0
+    cpu_freq_hz = get_cpu_frequency()
+    cycles = elapsed_cpu_time * cpu_freq_hz
+    return cycles / message_length
 
 
 def run_one_signature(message):
-    """Run one signing session and return timing, communication counters, and CPB metric.
+    """Run one signing session and return timing, communication, CPB, signature and keys.
     
     CPB is calculated using actual process CPU time (including both threads),
     not wall-clock time, for accurate cycle counting.
@@ -35,13 +65,7 @@ def run_one_signature(message):
 
     # Measure wall-clock time for performance reporting
     start_wall_time = time.perf_counter()
-    
-    # Measure CPU time (user + system) - includes both threads
-    if psutil is not None:
-        process = psutil.Process(os.getpid())
-        start_cpu_time = process.cpu_times().user + process.cpu_times().system
-    else:
-        start_cpu_time = os.times().user + os.times().system
+    start_cpu_time = measure_cpu_time()
 
     with contextlib.redirect_stdout(io.StringIO()):
         # Suppress the detailed per-party protocol logs during benchmarking.
@@ -54,27 +78,30 @@ def run_one_signature(message):
                 raise party_thread.error
 
     elapsed_wall_time = time.perf_counter() - start_wall_time
-    
-    if psutil is not None:
-        elapsed_cpu_time = (process.cpu_times().user + process.cpu_times().system) - start_cpu_time
-    else:
-        elapsed_cpu_time = (os.times().user + os.times().system) - start_cpu_time
+    elapsed_cpu_time = measure_cpu_time() - start_cpu_time
     
     communication = session.communication_summary()  # Message counters from the mock network.
-
-    # Calculate CPB (Cycles Per Byte) using actual CPU time, not wall-clock time
-    if psutil is not None:
-        try:
-            cpu_freq_hz = psutil.cpu_freq().current * 1e6  # Convert MHz to Hz
-        except (AttributeError, TypeError):
-            cpu_freq_hz = 2.4e9  # Default to 2.4 GHz if unavailable
-    else:
-        cpu_freq_hz = 2.4e9  # Default to 2.4 GHz if psutil not available
+    cpb = calculate_cpb(elapsed_cpu_time, len(message))
+    signature = party_threads[0].signature # Get the final signature
     
-    cycles = elapsed_cpu_time * cpu_freq_hz
-    cpb = cycles / len(message) if len(message) > 0 else 0
+    return elapsed_wall_time, communication, cpb, signature, keygen_result.public_key, params
 
-    return elapsed_wall_time, communication, cpb
+
+def run_one_verification(message, signature, vk, params):
+    """Run one verification and return timing and CPB metric."""
+    
+    start_wall_time = time.perf_counter()
+    start_cpu_time = measure_cpu_time()
+    
+    # Run verification
+    result = verify(message, signature, vk, params)
+    
+    elapsed_wall_time = time.perf_counter() - start_wall_time
+    elapsed_cpu_time = measure_cpu_time() - start_cpu_time
+    
+    cpb = calculate_cpb(elapsed_cpu_time, len(message))
+    
+    return elapsed_wall_time, cpb, result
 
 
 def run_case_benchmark(label, message, runs):
@@ -84,15 +111,20 @@ def run_case_benchmark(label, message, runs):
     message_size = len(message)
     
     for run_number in range(1, runs + 1):
-        runtime, communication, cpb = run_one_signature(message)
+        sign_runtime, communication, sign_cpb, signature, vk, params = run_one_signature(message)
+        verify_runtime, verify_cpb, verify_result = run_one_verification(message, signature, vk, params)
+        
         results.append({
             "message_label": label,
             "message_size_bytes": message_size,
             "run_number": run_number,
-            "runtime_seconds": runtime,
+            "sign_runtime_seconds": sign_runtime,
+            "sign_cpb": sign_cpb,
             "messages_sent": communication["messages_sent"],
             "messages_by_label": json.dumps(communication["messages_by_label"]),
-            "cpb": cpb,
+            "verify_runtime_seconds": verify_runtime,
+            "verify_cpb": verify_cpb,
+            "verify_result": verify_result,
         })
     
     return results
@@ -106,7 +138,8 @@ def save_results_to_csv(all_results, filename="benchmark_results.csv"):
         return
     
     fieldnames = ["message_label", "message_size_bytes", "run_number", 
-                  "runtime_seconds", "messages_sent", "messages_by_label", "cpb"]
+                  "sign_runtime_seconds", "sign_cpb", "messages_sent", "messages_by_label",
+                  "verify_runtime_seconds", "verify_cpb", "verify_result"]
     
     with open(filename, "w", newline="") as csvfile:
         writer = csv.DictWriter(csvfile, fieldnames=fieldnames)
@@ -121,34 +154,34 @@ def print_case_summary(label, message, results):
 
     print(f"{label} message ({len(message)} bytes)")  # Identify the benchmark case.
     print(
-        "  Each run signs this one message once. "
-        "The time is the signing runtime, messages is the total communication, "
-        "and CPB is cycles per byte of the message."
+        "  Signing and verification benchmarks with timing and CPB metrics.\n"
     )
 
-    runtimes = []
+    sign_runtimes = []
+    sign_cpb_values = []
+    verify_runtimes = []
+    verify_cpb_values = []
     message_counts = []
-    cpb_values = []
 
     for result in results:
-        runtimes.append(result["runtime_seconds"])
+        sign_runtimes.append(result["sign_runtime_seconds"])
+        sign_cpb_values.append(result["sign_cpb"])
+        verify_runtimes.append(result["verify_runtime_seconds"])
+        verify_cpb_values.append(result["verify_cpb"])
         message_counts.append(result["messages_sent"])
-        cpb_values.append(result["cpb"])
-        messages_by_label = json.loads(result["messages_by_label"])
 
         print(
             f"  run {result['run_number']}: "
-            f"{result['runtime_seconds']:.3f}s, "
-            f"{result['messages_sent']} messages, "
-            f"CPB: {result['cpb']:.2f}, "
-            f"{messages_by_label}"
+            f"Sign {result['sign_runtime_seconds']:.3f}s (CPB: {result['sign_cpb']:.2f}), "
+            f"Verify {result['verify_runtime_seconds']:.3f}s (CPB: {result['verify_cpb']:.2f}), "
+            f"Result: {result['verify_result']}"
         )
 
     print(
-        f"  average: "
-        f"{statistics.mean(runtimes):.3f}s, "
-        f"{statistics.mean(message_counts):.1f} messages, "
-        f"CPB: {statistics.mean(cpb_values):.2f}"
+        f"  average sign: {statistics.mean(sign_runtimes):.3f}s, CPB: {statistics.mean(sign_cpb_values):.2f}"
+    )
+    print(
+        f"  average verify: {statistics.mean(verify_runtimes):.3f}s, CPB: {statistics.mean(verify_cpb_values):.2f}"
     )
     print()
 
