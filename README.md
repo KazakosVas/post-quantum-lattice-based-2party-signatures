@@ -1,13 +1,13 @@
 # distributed_pq_signatures
 
-A small Python 3.13 project for Project 2: a 2-party distributed
-post-quantum signature scheme based on ML-DSA and DOTT21.
+A small Python 3.13 project for Project 2: a two-party distributed
+post-quantum signature scheme based on ML-DSA and [DOTT21](https://eprint.iacr.org/2020/1110).
 
-The current code implements the key-generation part in
-DOTT21 Figure 6 / `DS2.Gen`. This is the key-generation routine reused by
-the assignment's DS3 signing protocol. There is no networking yet: both
-participants run as local threads, and the commitment/opening checks are
-represented as local transcript checks.
+The code currently implements key generation from DOTT21 Figure 6 (`DS2.Gen`).
+This routine is reused by the assignment's DS3 signing protocol.
+
+Both participants run as local threads. There is no networking yet.
+Commitment and opening checks use local transcripts.
 
 ## Setup
 
@@ -26,15 +26,15 @@ python -m pip install -r requirements.txt
 
 ## Run
 
-Run key generation and party thread startup:
+Run key generation and start the party threads:
 
 ```powershell
 python main.py
 ```
 
-The script prints the generated public-key shapes, the derived norm bounds,
-short prefixes of the local transcript commitments `H1(A_j, j)` and
-`H2(t_j, j)`, and the initial knowledge held by each party thread.
+The script prints the generated public-key shapes and derived norm bounds.
+It also shows short prefixes of the local transcript commitments `H1(A_j, j)`
+and `H2(t_j, j)`, and each party thread's initial knowledge.
 
 ## Files
 
